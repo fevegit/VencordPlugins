@@ -21,6 +21,12 @@ Custom Vencord userplugins require a source build of Vencord. Clone each plugin 
 
 NoCameraMirror is installed through Vencord's themes folder and does not require a source build.
 
+## Compatibility checks
+
+The TypeScript plugins are built against Vencord v1.15.20 at commit
+`02579c42ad40e2beafe1fdab17e3ddcf81c57401`. Update the pinned Vencord revision
+after reviewing a newer upstream release.
+
 ## Languages
 
 The plugins with an interface read the locale configured in Discord:

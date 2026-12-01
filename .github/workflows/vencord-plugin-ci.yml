@@ -1,0 +1,75 @@
+name: Vencord plugin compatibility
+
+on:
+  workflow_call:
+    inputs:
+      plugin-name:
+        description: Plugin folder name inside this repository
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the plugin repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - name: Check out Vencord v1.15.20
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Vendicated/Vencord
+          ref: 02579c42ad40e2beafe1fdab17e3ddcf81c57401
+          path: vencord
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12.15.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: vencord/pnpm-lock.yaml
+
+      - name: Validate plugin name and copy source into Vencord
+        env:
+          PLUGIN_NAME: ${{ inputs.plugin-name }}
+        run: |
+          case "$PLUGIN_NAME" in
+            AutoReconnect|FakeDeafenPlus|HiddenServers|ViewerEyes|VoiceTimeline) ;;
+            *) echo "::error::Unsupported plugin name."; exit 1 ;;
+          esac
+
+          destination="vencord/src/userplugins/$PLUGIN_NAME"
+          mkdir -p "$destination"
+          while IFS= read -r -d '' file; do
+            mkdir -p "$destination/$(dirname "$file")"
+            cp "plugin/$file" "$destination/$file"
+          done < <(git -C plugin ls-files -z -- '*.ts' '*.tsx' '*.css')
+
+          test -f "$destination/index.tsx"
+
+      - name: Install Vencord dependencies
+        working-directory: vencord
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check Vencord and the plugin
+        working-directory: vencord
+        run: pnpm exec tsc --noEmit
+
+      - name: Build Vencord with the plugin
+        working-directory: vencord
+        run: pnpm build
